@@ -1,0 +1,11 @@
+# Data come from the Dryad dataset (see README.md, Data); outputs are written by the scripts.
+*/input/*.csv
+shared/raster/
+*/output/
+shared/output/
+logs/
+.Rhistory
+.RData
+.Rproj.user/
+__pycache__/
+.DS_Store

@@ -1,0 +1,5 @@
+"model_id","model","baseline","formula","residual_learner","residual_predictors","selection","role"
+"M1","GLM-TOPO","TOPO","x_utm + y_utm + slope + elevation","none","none","none","Simple spatial/topographic baseline"
+"M2","GLM-TOP-RANKED","AICC_RANKED","lowest AICc of objective1_candidate_models.csv (8 candidates, VIF picks, no F)","none","none","MuMIn AICc within each outer training set","Transfers the ranked explanatory structure into predictive evaluation (plan v3 M3)"
+"M3","GLM-TOPO + CART","TOPO","x_utm + y_utm + slope + elevation","CART","all 20: TOPO + S2 (10) + S1 (2) + IND (4); no F, no NDBI","inner CV: minbucket x maximum terminal nodes","Piecewise residual correction on the linear baseline (plan v3 M4)"
+"M4","GLM-TOPO + RF","TOPO","x_utm + y_utm + slope + elevation","RF","all 20: TOPO + S2 (10) + S1 (2) + IND (4); no F, no NDBI","inner CV: nodesize x mtry; ntree 100","Ensemble residual correction on the linear baseline (plan v3 M5)"
