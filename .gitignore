@@ -1,6 +1,7 @@
 # Data come from the Dryad dataset (see README.md, Data); outputs are written by the scripts.
 */input/*.csv
-shared/raster/
+shared/raster/**/*.*
+!**/.gitkeep
 */output/
 shared/output/
 logs/
