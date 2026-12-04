@@ -13,7 +13,7 @@ The scripts that format the manuscript and reports as Word or PDF files are not 
 
 ## Data
 
-The data are in the Dryad dataset of the article, https://doi.org/10.5061/dryad.[DOI]. Before running anything, put the files where the scripts expect them:
+The data are in the article's Dryad dataset; its DOI is given in the Data Availability Statement of the article. Before running anything, put the files where the scripts expect them:
 
 | File | Put it in |
 | :--- | :--- |
@@ -40,9 +40,9 @@ The locator inset of Figure S1 also needs two Natural Earth 1:10m layers. They a
 
 ## Software
 
-R 4.4.3 with rpart, randomForest, MuMIn, spdep, car and terra for the analysis. The figures also need sf, ggplot2, tidyterra, ggnewscale, ggspatial, patchwork and cowplot. `run_all.R` installs any missing R package from CRAN.
+R (4.4.3 or later) with rpart, randomForest, MuMIn, spdep, car and terra for the analysis. The figures also need sf, ggplot2, tidyterra, ggnewscale, ggspatial, patchwork and cowplot. `run_all.R` installs any missing R package from CRAN.
 
-The scenario steps and figures were run on macOS with R 4.4.3 and these package versions: rpart 4.1.24, randomForest 4.7.1.2, MuMIn 1.48.11, spdep 1.3.11, car 3.1.3, terra 1.9.1, sf 1.1.0, ggplot2 4.0.2, tidyterra 1.1.0, ggnewscale 0.5.2, ggspatial 1.1.10, patchwork 1.3.2 and cowplot 1.2.0. The steps from `vif` to `fig_s4` were run on Windows. [AUTHOR ACTION REQUIRED — R and package versions of the Windows run.]
+The scenario steps and figures were run on macOS with R 4.4.3 and these package versions: rpart 4.1.24, randomForest 4.7.1.2, MuMIn 1.48.11, spdep 1.3.11, car 3.1.3, terra 1.9.1, sf 1.1.0, ggplot2 4.0.2, tidyterra 1.1.0, ggnewscale 0.5.2, ggspatial 1.1.10, patchwork 1.3.2 and cowplot 1.2.0. The steps from `vif` to `fig_s4` were run on Windows 10 (x64) with R 4.6.0, rpart 4.1.27, randomForest 4.7-1.2 and MuMIn 1.48.19, as recorded in `SESSION_INFO.txt` by the full-data refit (`module_c`).
 
 Figures 1 and S1 are drawn in Python 3.12. The modules and their versions are in `requirements.txt`; install them with `pip install -r requirements.txt`. If Python is missing, `run_all.R` skips only these two figures.
 
@@ -96,7 +96,7 @@ The nested cross-validation (`module_b`) takes about 145 h per dataset in one R 
 ## Reproducibility notes
 
 - **Seeds.** The seed is 20261018. The tuning folds use this seed and the outer nested-CV folds use 20261018 + 900000. The plot order is the same in the four input files, so all four datasets get the same folds.
-- **Random forests on different platforms.** With the same seed and randomForest version, macOS (arm64) reproduces the Windows forests at mtry = 1 but not at mtry ≥ 2. Predictions at a plot then differ by 8–305 kg/ha.
+- **Random forests on different platforms.** With the same seed and randomForest version (4.7-1.2; R 4.4.3 on macOS, R 4.6.0 on Windows), macOS (arm64) reproduces the Windows forests at mtry = 1 but not at mtry ≥ 2. Predictions at a plot then differ by 8–305 kg/ha.
 - **Which models were refitted on macOS.** Script 14 reuses the stored models of the full-data refit (`module_c`) where they exist. It refits only the four Overfitted forests, which were not stored.
 - **Platform check table.** `OBJ3_RF_PLATFORM_CHECK.csv` (script 15) lists the size of these differences for every RF setting. A rerun on another platform should give the same tables apart from RF results within this range.
 
