@@ -2,7 +2,7 @@ cff-version: 1.2.0
 message: "If you use this code, please cite it as below, together with the article it accompanies."
 type: software
 title: "Code for: How Far Can Predictive Forage Models Guide Large Herbivore Habitat Management in Seasonally Dry Tropical Forest of Mainland Southeast Asia?"
-version: 1.0.1
+version: 1.0.2
 license: MIT
 repository-code: "https://github.com/andamanchankhao/forage-models"
 authors:

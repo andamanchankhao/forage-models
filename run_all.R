@@ -1,6 +1,6 @@
 ############################################################
 # RUN ALL | from the plot data to the manuscript tables and figures
-# Package version of the analysis runner (Zenodo release v1.0.1, 2026-12-28; v1.0.0 2026-12-04).
+# Package version of the analysis runner (Zenodo release v1.0.2, 2026-12-28; v1.0.1 2026-12-28; v1.0.0 2026-12-04).
 # Runs every step in order with base R (PSOCK cluster), so it works the same on
 # Windows, macOS and Linux:
 #   checks -> 00 VIF -> Objective 1 (4 datasets at once) -> 04 -> tuning CV

@@ -9,6 +9,8 @@
 #    (EPSG:3857, the grid the plot predictors were extracted from; no
 #    resampling); dem = elevation; x_utm/y_utm = cell centre in UTM 47N.
 #  - Cells are masked to shared/raster/study_area.shp.
+#  - Open-water cells (MNDWI > 0 in the period's composite) are left out (NA): no understory there
+#    (the user, 2026-12-28; O3-9).
 #  - Layer 'raw' = model prediction (kg/ha, not clipped at zero).
 #  - Layer 'calibrated' = a + b * raw, with a and b the calibration
 #    intercept and slope of the configuration's Module A OOF predictions
@@ -22,7 +24,7 @@
 # Date: 2026-10-23  Version: O3-8 (plan v4: configuration-level picks of 13, four models,
 # Module A calibration; O3-4 2026-10-23 levels renamed; O3-3 2026-10-22)
 ############################################################
-cat('\nRUNNING 07_objective3_maps.R | Version O3-8\n')
+cat('\nRUNNING 07_objective3_maps.R | Version O3-9\n')
 ROOT <- normalizePath(getwd(),winslash='/')
 while(!file.exists(file.path(ROOT,'Forage_Models_ModuleABC.Rproj'))) {
   if(dirname(ROOT)==ROOT) stop('Start R inside Forage_Models_ModuleABC-201026/')
@@ -77,7 +79,7 @@ predict_config <- function(models,cid,nd) {
 if(!NAMES_MODE) {
 # SECTION 3. Study-area grid per period: cell values and UTM cell centres.
 area <- vect(STUDY_AREA)
-grid_of <- list(); plot_check <- list()
+grid_of <- list(); plot_check <- list(); water_of <- list()
 for(per in names(RASTER)) {
   r <- rast(RASTER[[per]])
   names(r)[names(r)=='dem'] <- 'elevation'
@@ -88,9 +90,13 @@ for(per in names(RASTER)) {
   utm <- crds(project(vect(xy,crs=crs(r)),UTM))
   v$x_utm <- utm[,1]; v$y_utm <- utm[,2]
   keep <- complete.cases(v)
+  water <- keep & v$mndwi > 0   # open water in this period's composite (O3-9)
+  water_of[[per]] <- data.frame(period=per,n_land_and_water=sum(keep),n_open_water=sum(water),
+    pct_open_water=100*mean(water[keep]),n_mapped=sum(keep & !water))
+  keep <- keep & !water
   grid_of[[per]] <- list(template=r[[1]],values=v[keep,,drop=FALSE],n_masked=sum(!is.na(v$elevation)))
-  cat(sprintf('%s: %d study-area cells with complete predictors (%d inside the polygon)\n',
-    per,sum(keep),grid_of[[per]]$n_masked))
+  cat(sprintf('%s: %d study-area cells with complete predictors mapped, %d open-water cells left out (%d inside the polygon)\n',
+    per,sum(keep),sum(water),grid_of[[per]]$n_masked))
   # Raster values at the plots must equal the input predictors.
   d <- read.csv(DS$infile[DS$period==per][1],stringsAsFactors=FALSE)
   pts <- project(vect(d,geom=c('longitude','latitude'),crs='EPSG:4326'),crs(r))
@@ -102,6 +108,7 @@ for(per in names(RASTER)) {
   if(any(rel>1e-6)) stop(paste(per,': raster values at the plots differ from the input CSV'))
 }
 write.csv(do.call(rbind,plot_check),file.path(TAB,'OBJ3_RASTER_VS_INPUT_CHECK.csv'),row.names=FALSE)
+write.csv(do.call(rbind,water_of),file.path(TAB,'OBJ3_WATER_MASK.csv'),row.names=FALSE)
 cat('PASS: raster values at the 119 plots equal the input CSV (relative difference < 1e-6).\n')
 
 # SECTION 4. Predict every configuration of the level table; write 2-layer GeoTIFFs.

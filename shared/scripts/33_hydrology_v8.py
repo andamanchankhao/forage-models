@@ -4,7 +4,7 @@ No hydrography layer exists in the repository, so streams are traced from the GL
 EPSG:3857, 30 m): priority-flood depression filling (Barnes et al. 2014 style, with a tiny gradient so flats drain), D8 flow
 directions, flow accumulation, channels where the contributing area is >= CH_KM2, and Strahler order on the channel network.
 Reservoirs / open water = patches of the permanent open-water mask (MNDWI > 0 in every month; shared/raster/
-permanent_water.tif, from the six 2019 Sentinel-2 composites) of at least MIN_HA.
+permanent_water.tif, from the six Sentinel-2 composites) of at least MIN_HA.
 Writes shared/output/V8/HYDRO/{streams.gpkg, water.gpkg, STREAM_SUMMARY.csv}.
 Run from the package root.
 """

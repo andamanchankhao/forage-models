@@ -14,9 +14,9 @@
 #      cells, and the map mean with and without the low-NDVI cells.
 # Usage (from the package root):
 #   Rscript shared/scripts/34_open_area_extrapolation.R --v=<results folder>
-# Date: 2026-12-28  Version: OA-1
+# Date: 2026-12-28  Version: OA-2 (maps without open water, 07 O3-9; OA-1 counted open water among the low-NDVI cells)
 ############################################################
-cat('\nRUNNING 34_open_area_extrapolation.R | Version OA-1\n')
+cat('\nRUNNING 34_open_area_extrapolation.R | Version OA-2\n')
 ROOT <- normalizePath(getwd(),winslash='/')
 while(!file.exists(file.path(ROOT,'Forage_Models_ModuleABC.Rproj'))) {
   if(dirname(ROOT)==ROOT) stop('Start R inside Forage_Models_ModuleABC-201026/')
@@ -32,6 +32,7 @@ LV <- read.csv(file.path(V,'OBJECTIVE3_v6/tables/OBJ3_MODEL_LEVELS.csv'),strings
 if(nrow(LV)!=12L) stop('Expected 12 scenario maps')
 CANOPY <- 'raster/forest-stand/canopy.final.tif'
 can <- rast(CANOPY)
+WM <- read.csv(file.path(V,'OBJECTIVE3_v6/tables/OBJ3_WATER_MASK.csv'),stringsAsFactors=FALSE)   # written by 07 O3-9
 per_rows <- list(); map_rows <- list()
 for(per in c('DEC','JUN')) {
   r <- rast(sprintf('raster/2019_%s_Composite.tif',tolower(per)))
@@ -45,10 +46,14 @@ for(per in c('DEC','JUN')) {
   cc <- values(project(can,m0,method='bilinear'))[ok,1]
   lowN <- xv[,'ndvi'] < min(tub$ndvi); lowC <- cc < min(tub$canopy_cover)
   if(anyNA(lowN)) stop('NDVI missing in mapped cells')
+  # O3-9 maps leave out open water (MNDWI > 0); the mapped land cells plus the masked water must fill the study area
+  if(any(xv[,'mndwi']>0)) stop('Open-water cells found in the maps')
+  if(sum(ok)+WM$n_open_water[WM$period==per]!=WM$n_land_and_water[WM$period==per]) stop('Cell counts do not add up')
   per_rows[[per]] <- data.frame(period=per,n_cells=sum(ok),plot_min_ndvi=min(tub$ndvi),
     plot_min_canopy=min(tub$canopy_cover),pct_cells_low_ndvi=100*mean(lowN),
     pct_cells_low_canopy=100*mean(lowC,na.rm=TRUE),pct_low_ndvi_also_low_canopy=100*mean(lowC[lowN],na.rm=TRUE),
-    pct_low_ndvi_open_water=100*mean(xv[lowN,'mndwi']>0),pct_low_ndvi_below_0.2=100*mean(xv[lowN,'ndvi']<0.2),
+    n_open_water_masked=WM$n_open_water[WM$period==per],pct_area_open_water=WM$pct_open_water[WM$period==per],
+    pct_low_ndvi_below_0.2=100*mean(xv[lowN,'ndvi']<0.2),
     median_ndvi_low_cells=median(xv[lowN,'ndvi']),cor_plots_ndvi_TUB=cor(tub$ndvi,tub$biomass),cor_plots_ndvi_AFB=cor(afb$ndvi,afb$available))
   for(i in seq_len(nrow(ids))) {
     m <- rast(file.path(MAPS,sprintf('%s_%s.tif',ids$dataset[i],ids$config_id[i])))[['raw']]

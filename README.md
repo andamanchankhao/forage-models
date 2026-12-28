@@ -13,7 +13,7 @@ The scripts that format the manuscript and reports as Word or PDF files are not 
 
 ## Data
 
-The data are in the article's Zenodo dataset; its DOI is given in the Data Availability Statement of the article. Its zip keeps the folder layout of this repository, so unzipping it here puts every file where the scripts expect it:
+The data are in the article's Zenodo dataset, https://doi.org/10.5281/zenodo.25711492. Its zip keeps the folder layout of this repository, so unzipping it here puts every file where the scripts expect it:
 
 | File | Put it in |
 | :--- | :--- |
@@ -24,7 +24,7 @@ The data are in the article's Zenodo dataset; its DOI is given in the Data Avail
 | `2019_dec_Composite.tif`, `2019_jun_Composite.tif` (predictor composites, EPSG:3857, 30 m) | `shared/raster/` |
 | `study_area.shp` with `.shx`, `.dbf`, `.prj` and `.cpg` | `shared/raster/` |
 | `tree_final.tif`, `ba.final.tif`, `canopy.final.tif` (forest-stand rasters) | `shared/raster/forest-stand/` |
-| `permanent_water.tif` (open water, MNDWI > 0 in all six 2019 Sentinel-2 composites (February to December); drawn on Figure 4) | `shared/raster/` |
+| `permanent_water.tif` (open water, MNDWI > 0 in all six Sentinel-2 composites (February to December); drawn on Figure 4) | `shared/raster/` |
 
 The plot files hold one row per plot in the same plot order. The row order fixes the cross-validation folds, so do not sort or filter them. Each file has the response (TUB: `biomass`; AFB: `available`, both in kg/ha dry weight; AFB is the sum of forbs, shrubs, tree seedlings and grasses), the plot coordinates and the 24 predictors:
 
@@ -100,6 +100,7 @@ The nested cross-validation (`module_b`) takes about 145 h per dataset in one R 
 
 - **Seeds.** The seed is 20261018. The tuning folds use this seed and the outer nested-CV folds use 20261018 + 900000. The plot order is the same in the four input files, so all four datasets get the same folds.
 - **Random forests on different platforms.** With the same seed and randomForest version, macOS (arm64) reproduced Windows (x64) forests at mtry = 1 but not at mtry ≥ 2 in an earlier run of this code; predictions at a plot then differed by 8–305 kg/ha. A rerun on another platform should give the same results apart from random-forest results of that size. `OBJ3_RF_PLATFORM_CHECK.csv` (script 15) compares the stored forests with refits on the machine that runs it.
+- **Changes in v1.0.2.** `07_objective3_maps.R` (O3-9) leaves open water (MNDWI > 0 in the period's composite) out of the scenario maps, and `34_open_area_extrapolation.R` (OA-2) reports the low-NDVI cells on land only. The December composite (`2019_dec_Composite.tif`) holds November–December 2018 scenes, the survey months; its file name keeps "2019". The data DOI is given above.
 - **Changes in v1.0.1.** The inputs are those of the article (AFB including grasses); the article's run used outer and inner 10-fold × 100 repetitions. New scripts 32 (running mean of the outer repetitions), 33 (streams and open water) and 34 (open areas outside the sampled NDVI range); the figure scripts 08, 25, 27 and 28 add contours, the hypsometric tint and the streams. The analysis scripts are those of v1.0.0, with the audit checks of 01 and 13 accepting reproduction checks that are not available (NA) in a fresh run.
 
 ## License and citation
