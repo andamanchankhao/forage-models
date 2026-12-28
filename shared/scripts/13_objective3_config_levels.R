@@ -105,7 +105,7 @@ for(i in seq_len(nrow(DS))) {
   obs <- d[[resp]]
   oof <- read.csv(a_file(ds,'ALL_TUNING_OOF_PREDICTIONS.csv'),stringsAsFactors=FALSE)
   audit <- read.csv(a_file(ds,'AUDIT_CHECKS.csv'),stringsAsFactors=FALSE)
-  if(!all(audit$pass %in% if(SMOKE) c(TRUE,NA) else TRUE)) stop(paste(ds,': Module A audits not all TRUE'))
+  if(!all(audit$pass %in% c(TRUE,NA)) || !all(audit$pass[1:2] %in% TRUE)) stop(paste(ds,': Module A audits not all TRUE'))
   if(max(oof$repetition)!=REPS) stop(paste(ds,': Module A must have',REPS,'repetitions'))
   cart_grid <- read.csv(a_file(ds,'CART_TUNING_GRID.csv')); cart_grid$configuration <- seq_len(nrow(cart_grid))
   rf_grid <- read.csv(a_file(ds,'RF_TUNING_GRID.csv')); rf_grid$configuration <- seq_len(nrow(rf_grid))

@@ -1,6 +1,6 @@
 ############################################################
 # RUN ALL | from the plot data to the manuscript tables and figures
-# Package version of the analysis runner (Zenodo release v1.0.0, 2026-12-04).
+# Package version of the analysis runner (Zenodo release v1.0.1, 2026-12-28; v1.0.0 2026-12-04).
 # Runs every step in order with base R (PSOCK cluster), so it works the same on
 # Windows, macOS and Linux:
 #   checks -> 00 VIF -> Objective 1 (4 datasets at once) -> 04 -> tuning CV
@@ -9,7 +9,9 @@
 #   full-data refit (Module C, 4 at once) -> 01 -> 13, 07, 08, 09 -> the same
 #   with --names -> 12 -> scenarios (14, 07-09 with --out, 15) -> a priori
 #   model set (17) -> main Objective 2-3 outputs and representativeness (18, 20)
-#   -> manuscript figures (25, 26 in R; 27, 28 in Python)
+#   -> manuscript figures (33 streams in Python; 25, 26 in R; 27, 28 in Python)
+#   -> checks (32 running mean of the outer repetitions; 34 open areas outside the
+#   sampled NDVI range)
 # Each step writes its logs to logs/run_all/ and, when it finishes, a mark in
 # logs/run_all/done/. A rerun skips marked steps, and Module B resumes from its
 # checkpoints, so after a crash or a reboot just run this again.
@@ -51,7 +53,7 @@ SMOKE <- '--smoke' %in% ARGS
 DRY <- '--dry-run' %in% ARGS
 FROM <- opt_value('--from',NA)
 STEPS <- c('vif','objective1','objective1_tables','module_a','module_b','module_c',
-           'objective2','objective3','names','fig_s4','scenarios','apriori8','main_outputs','figures')
+           'objective2','objective3','names','fig_s4','scenarios','apriori8','main_outputs','figures','checks')
 if(!is.na(FROM) && !(FROM %in% STEPS)) stop(paste('Unknown step for --from:',FROM,'; steps:',paste(STEPS,collapse=' ')))
 CORES <- parallel::detectCores(logical=FALSE)
 if(is.na(CORES)) CORES <- parallel::detectCores()
@@ -196,18 +198,22 @@ step_jobs <- list(
       paste0('--out=',file.path(ROOT,'shared/output/V7/REPRESENTATIVENESS')))))
   },
   figures=function() {
+    run_py('33_hydrology_v8')                                       # streams and open water drawn by 25
     run_jobs(list(job('25_main_figures',sc('25_main_figures_v8.R')),job('26_residual_figure',sc('26_residual_figure_v8.R'))))
-    for(f in c('27_workflow_figure_v8','28_study_area_figure_v8')) {
-      log <- file.path(LOGS,paste0(f,'.log')); err <- file.path(LOGS,paste0(f,'.err.log'))
-      cat('    ',PYTHON,' ',sc(paste0(f,'.py')),' > ',log,'\n',sep='')
-      if(DRY) next
-      if(!nzchar(PYTHON)) { say('SKIP ',f,' (no Python)'); next }
-      if(system2(PYTHON,sc(paste0(f,'.py')),stdout=log,stderr=err)!=0) {
-        cat(tail(readLines(err,warn=FALSE),20),sep='\n'); stop(paste0('Step figures failed in ',f,'; see ',err))
-      }
-    }
-  }
+    for(f in c('27_workflow_figure_v8','28_study_area_figure_v8')) run_py(f)
+  },
+  checks=function() run_jobs(list(job('32_running_mean',sc('32_running_mean_reps.R'),paste0('--v=',ROOT)),
+    job('34_open_areas',sc('34_open_area_extrapolation.R'),paste0('--v=',ROOT))))
 )
+run_py <- function(f) {                                             # one Python script of the figures step
+  log <- file.path(LOGS,paste0(f,'.log')); err <- file.path(LOGS,paste0(f,'.err.log'))
+  cat('    ',PYTHON,' ',sc(paste0(f,'.py')),' > ',log,'\n',sep='')
+  if(DRY) return(invisible())
+  if(!nzchar(PYTHON)) { say('SKIP ',f,' (no Python)'); return(invisible()) }
+  if(system2(PYTHON,sc(paste0(f,'.py')),stdout=log,stderr=err)!=0) {
+    cat(tail(readLines(err,warn=FALSE),20),sep='\n'); stop(paste0('Step figures failed in ',f,'; see ',err))
+  }
+}
 V5 <- paste0('--v5=',ROOT)                                       # the outputs of the steps up to fig_s4
 O3 <- paste0('--out=',file.path(ROOT,'shared/output/OBJECTIVE3_v6'))
 SMOKE_STEPS <- c('module_a','module_b','module_c','objective3')

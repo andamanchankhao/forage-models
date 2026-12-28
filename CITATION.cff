@@ -2,10 +2,13 @@ cff-version: 1.2.0
 message: "If you use this code, please cite it as below, together with the article it accompanies."
 type: software
 title: "Code for: How Far Can Predictive Forage Models Guide Large Herbivore Habitat Management in Seasonally Dry Tropical Forest of Mainland Southeast Asia?"
-version: 1.0.0
+version: 1.0.1
 license: MIT
 repository-code: "https://github.com/andamanchankhao/forage-models"
 authors:
+  - family-names: Pongpattananurak
+    given-names: Nantachai
+    affiliation: "Department of Forest Biological Science, Faculty of Forestry, Kasetsart University, Bangkok, Thailand"
   - family-names: Chankhao
     given-names: Andaman
     affiliation: "Department of Forest Biological Science, Faculty of Forestry, Kasetsart University, Bangkok, Thailand; Faculty of Environment and Resource Studies, Mahidol University, Nakhon Pathom, Thailand"
@@ -18,9 +21,6 @@ authors:
   - family-names: Phumsathan
     given-names: Sangsan
     affiliation: "Department of Conservation, Faculty of Forestry, Kasetsart University, Bangkok, Thailand"
-  - family-names: Pongpattananurak
-    given-names: Nantachai
-    affiliation: "Department of Forest Biological Science, Faculty of Forestry, Kasetsart University, Bangkok, Thailand"
 keywords:
   - available forage biomass
   - habitat management

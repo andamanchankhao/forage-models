@@ -16,6 +16,18 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap
 from matplotlib.patches import Rectangle
+from scipy.ndimage import uniform_filter
+def smooth3(a):   # 3 x 3 mean that ignores NaN, for the 100 m contours (the user, 2026-12-28)
+    m = np.isfinite(a); f = uniform_filter(np.where(m, a, 0.0), 3); w = uniform_filter(m.astype(float), 3)
+    return np.where(m, f / np.maximum(w, 1e-9), np.nan)
+def levels100(a): return np.arange(100 * np.ceil(np.nanmin(a) / 100), np.nanmax(a) + 1, 100)
+# Hypsometric tint after the user's example map (2026-12-28): sage green -> cream -> tan -> brown, fixed limits (as Figure 4).
+HYPSO = [(0, '#a8c99e'), (0.2, '#c4daa4'), (0.38, '#ece5ae'), (0.55, '#e2c48f'), (0.72, '#c99b6a'), (0.88, '#a0714a'), (1, '#7a543a')]
+HLIM = (140.0, 860.0)
+def hypso_rgb(z):   # elevation -> RGB 0-255
+    st = np.array([s for s, _ in HYPSO]); co = np.array([matplotlib.colors.to_rgb(c) for _, c in HYPSO]) * 255
+    n = np.clip((z - HLIM[0]) / (HLIM[1] - HLIM[0]), 0, 1)
+    return np.stack([np.interp(n, st, co[:, k]) for k in range(3)], axis=-1)
 
 ABC = ''
 OUT = 'shared/output/V8/SI_FIGURES/FIG_SI_STUDY_AREA'
@@ -26,7 +38,7 @@ plt.rcParams['font.family'] = 'Times New Roman'; plt.rcParams['font.size'] = 9
 spec = importlib.util.spec_from_file_location('tb', 'shared/scripts/terrain_basemap.py'); tb = importlib.util.module_from_spec(spec)
 with matplotlib.rc_context(): spec.loader.exec_module(tb)
 dem, valid, tr, crs = tb.load_and_reproject_dem(tb.DEFAULT_DEM_PATH, tb.DEFAULT_DEM_BAND, tb.DEFAULT_DST_CRS, tb.DEFAULT_RESOLUTION)
-hypso, emin, emax = tb.compute_hypsometric_tint(dem)
+hypso = hypso_rgb(dem); emin, emax = HLIM
 shade = tb.compute_hillshade(dem, tb.DEFAULT_RESOLUTION, tb.DEFAULT_AZIMUTH, tb.DEFAULT_ALTITUDE)
 tint = hypso                                                      # full-strength tint, for contrast within the study area
 sa = gpd.read_file(ABC + 'shared/raster/study_area.shp').to_crs(crs)
@@ -44,6 +56,11 @@ H, W = dem.shape; x0, y1 = tr * (0, 0); x1, y0 = tr * (W, H)
 fig = plt.figure(figsize=(6.5, 4.75))
 a = fig.add_axes([0.09, 0.10, 0.60, 0.87])
 a.imshow(relief, extent=(x0, x1, y0, y1), interpolation='antialiased')
+dz = smooth3(np.where(valid, dem, np.nan))
+lv20 = np.arange(20 * np.ceil(np.nanmin(dz) / 20), np.nanmax(dz) + 1, 20); lv20 = lv20[lv20 % 100 != 0]
+a.contour(dz, levels=lv20, extent=(x0, x1, y0, y1), origin='upper', colors='#3d3226', linewidths=0.15, alpha=0.4, zorder=2)   # 20 m contours
+ci = a.contour(dz, levels=levels100(dz), extent=(x0, x1, y0, y1), origin='upper', colors='#3d3226', linewidths=0.5, alpha=0.8, zorder=2)   # 100 m, labelled
+a.clabel(ci, fmt='%d', fontsize=5, inline=True, inline_spacing=1)
 sa.boundary.plot(ax=a, color=INK, lw=0.8)
 a.scatter(px, py, s=11, facecolor=PLOT, edgecolor=INK, lw=0.4, zorder=3, label='Plot (n = 119)')
 bx0, by0, bx1, by1 = sa.total_bounds; pad = 1500
@@ -83,9 +100,7 @@ b.tick_params(labelsize=6.5, length=2)
 # elevation scale: the ramp of the map, without hillshade
 c = fig.add_axes([0.77, 0.12, 0.025, 0.26])
 ramp = np.linspace(0, 1, 256)[:, None]
-stops = np.array([s for s, _ in tb.RAMP]); cols = np.array([col for _, col in tb.RAMP], dtype=float)
-lut = np.stack([np.interp(ramp[:, 0], stops, cols[:, ch]) for ch in range(3)], axis=-1)
-lut = lut / 255.0
+lut = hypso_rgb(HLIM[0] + ramp[:, 0] * (HLIM[1] - HLIM[0])) / 255.0
 c.imshow(lut[:, None, :], aspect='auto', origin='lower', extent=(0, 1, emin, emax))
 c.set_xticks([]); c.yaxis.tick_right(); c.tick_params(labelsize=7, length=2)
 c.set_title('Elevation (m)', fontsize=7.5, loc='left', pad=4)

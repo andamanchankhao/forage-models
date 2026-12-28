@@ -6,14 +6,14 @@ The code covers the whole analysis:
 
 - the explanatory AICc analysis (Objective 1);
 - the prediction analysis of GLM-TOPO, GLM-TOP-RANKED, GLM-TOPO + CART and GLM-TOPO + RF, with tuning cross-validation and nested cross-validation (Objective 2);
-- the Overfitted, CV-selected and Underfitted scenarios and their maps and overlaps (Objective 3);
+- the AF-selected, CV-hybrid and AICc-GLM scenarios and their maps and overlaps (Objective 3; the output tables keep the working labels Overfitted, Optimal fitted and Underfitted);
 - the tables and figures of the article and its Supporting Information.
 
 The scripts that format the manuscript and reports as Word or PDF files are not included.
 
 ## Data
 
-The data are in the article's Dryad dataset; its DOI is given in the Data Availability Statement of the article. Before running anything, put the files where the scripts expect them:
+The data are in the article's Zenodo dataset; its DOI is given in the Data Availability Statement of the article. Its zip keeps the folder layout of this repository, so unzipping it here puts every file where the scripts expect it:
 
 | File | Put it in |
 | :--- | :--- |
@@ -24,8 +24,9 @@ The data are in the article's Dryad dataset; its DOI is given in the Data Availa
 | `2019_dec_Composite.tif`, `2019_jun_Composite.tif` (predictor composites, EPSG:3857, 30 m) | `shared/raster/` |
 | `study_area.shp` with `.shx`, `.dbf`, `.prj` and `.cpg` | `shared/raster/` |
 | `tree_final.tif`, `ba.final.tif`, `canopy.final.tif` (forest-stand rasters) | `shared/raster/forest-stand/` |
+| `permanent_water.tif` (open water, MNDWI > 0 in all six 2019 Sentinel-2 composites (February to December); drawn on Figure 4) | `shared/raster/` |
 
-The plot files hold one row per plot in the same plot order. The row order fixes the cross-validation folds, so do not sort or filter them. Each file has the response (TUB: `biomass`; AFB: `available`, both in kg/ha dry weight), the plot coordinates and the 24 predictors:
+The plot files hold one row per plot in the same plot order. The row order fixes the cross-validation folds, so do not sort or filter them. Each file has the response (TUB: `biomass`; AFB: `available`, both in kg/ha dry weight; AFB is the sum of forbs, shrubs, tree seedlings and grasses), the plot coordinates and the 24 predictors:
 
 - topography: `x_utm`, `y_utm`, `elevation`, `slope`;
 - Sentinel-2 bands B2–B12;
@@ -42,9 +43,9 @@ The locator inset of Figure S1 also needs two Natural Earth 1:10m layers. They a
 
 R (4.4.3 or later) with rpart, randomForest, MuMIn, spdep, car and terra for the analysis. The figures also need sf, ggplot2, tidyterra, ggnewscale, ggspatial, patchwork and cowplot. `run_all.R` installs any missing R package from CRAN.
 
-The scenario steps and figures were run on macOS with R 4.4.3 and these package versions: rpart 4.1.24, randomForest 4.7.1.2, MuMIn 1.48.11, spdep 1.3.11, car 3.1.3, terra 1.9.1, sf 1.1.0, ggplot2 4.0.2, tidyterra 1.1.0, ggnewscale 0.5.2, ggspatial 1.1.10, patchwork 1.3.2 and cowplot 1.2.0. The steps from `vif` to `fig_s4` were run on Windows 10 (x64) with R 4.6.0, rpart 4.1.27, randomForest 4.7-1.2 and MuMIn 1.48.19, as recorded in `SESSION_INFO.txt` by the full-data refit (`module_c`).
+The results of the article come from one full run of this code on macOS (arm64) with R 4.4.3 and these package versions: rpart 4.1.24, randomForest 4.7.1.2, MuMIn 1.48.11, spdep 1.3.11, car 3.1.3, terra 1.9.1, sf 1.1.0, ggplot2 4.0.2, tidyterra 1.1.0, ggnewscale 0.5.2, ggspatial 1.1.10, patchwork 1.3.2 and cowplot 1.2.0. The full-data refit (`module_c`) records them in `SESSION_INFO.txt`.
 
-Figures 1 and S1 are drawn in Python 3.12. The modules and their versions are in `requirements.txt`; install them with `pip install -r requirements.txt`. If Python is missing, `run_all.R` skips only these two figures.
+Figures 1 and S1 and the stream network of Figure 4 are made in Python 3.12. The modules and their versions are in `requirements.txt`; install them with `pip install -r requirements.txt`. If Python is missing, `run_all.R` skips only these three scripts, and script 25 then stops because it needs the streams.
 
 ## How to run
 
@@ -73,7 +74,8 @@ On Windows you can double-click `run_all.bat` instead.
 | `scenarios` | `14`, then `07`, `08`, `09` with `--out`, then `15` | The Overfitted, CV-selected and Underfitted scenarios, their maps, Jaccard overlaps, AFB:TUB ratios and supplementary checks | `shared/output/OBJECTIVE3_v6/` |
 | `apriori8` | `shared/scripts/17_objective1_apriori8.R` | Objective 1: AICc ranking of the eight a priori models (null to full) | `shared/output/V7/OBJECTIVE1_APRIORI8/` |
 | `main_outputs` | `18`, `20` | Main Objective 2–3 tables, and the coverage of the predictor space by the plots | `shared/output/V7/` |
-| `figures` | `25`, `26` (R) and `27`, `28` (Python) | Figures of the article and Supporting Information | `shared/output/V8/` |
+| `figures` | `33` (Python), then `25`, `26` (R), then `27`, `28` (Python) | Streams and open water derived from the GLO-30 elevation model (Strahler order; script 33), then the figures of the article and Supporting Information | `shared/output/V8/` |
+| `checks` | `32`, `34` | Running mean of the nested-CV error over the outer repetitions (Figure S7), and predictions in open areas outside the sampled NDVI range (Appendix S1) | `shared/output/CHECKS/`, `shared/output/V7/REPRESENTATIVENESS/` |
 
 `<DS>` is DEC_TUB, JUN_TUB, DEC_AFB or JUN_AFB. The JUN_TUB, DEC_AFB and JUN_AFB module scripts were generated from DEC_TUB by `shared/gen_dataset_scripts.sh`. The numbers in the script names follow the order in which the scripts were written. Missing numbers are the document builders, which are not included.
 
@@ -81,11 +83,12 @@ The figures of the article are in `shared/output/V8/`:
 
 | Article | File |
 | :--- | :--- |
-| Figure 1 | `MAIN_FIGURES/FIG0_WORKFLOW.png` (script 27) |
+| Figure 1 | `MAIN_FIGURES/FIG0_WORKFLOW.png` (script 27; the article's version also shows the R, Python and Earth Engine logos, which are trademarks and not included here; script 27 draws them only if `shared/logos/R.png`, `Python.png` and `GEE.png` exist) |
 | Figure 2 | `MAIN_FIGURES/FIG1_MAPS_RATIO_DEC.png` (script 25) |
 | Figure 3 | `MAIN_FIGURES/FIG2_MAPS_RATIO_JUN.png` (script 25) |
 | Figure 4 | `MAIN_FIGURES/FIG3_PRIORITY_LOW20.png` (script 25) |
 | Figure S1 | `SI_FIGURES/FIG_SI_STUDY_AREA.png` (script 28) |
+| Figure S7 | `shared/output/CHECKS/FIG_RUNNING_RMSEP_BY_REPS.png` (script 32) |
 
 The in-sample residual figure of the Supporting Information is `SI_FIGURES/FIG_SI_RESIDUALS_IS.png` (script 26). The values in the tables of the article and its Supporting Information come from the CSV files in the output folders above.
 
@@ -96,9 +99,8 @@ The nested cross-validation (`module_b`) takes about 145 h per dataset in one R 
 ## Reproducibility notes
 
 - **Seeds.** The seed is 20261018. The tuning folds use this seed and the outer nested-CV folds use 20261018 + 900000. The plot order is the same in the four input files, so all four datasets get the same folds.
-- **Random forests on different platforms.** With the same seed and randomForest version (4.7-1.2; R 4.4.3 on macOS, R 4.6.0 on Windows), macOS (arm64) reproduces the Windows forests at mtry = 1 but not at mtry ≥ 2. Predictions at a plot then differ by 8–305 kg/ha.
-- **Which models were refitted on macOS.** Script 14 reuses the stored models of the full-data refit (`module_c`) where they exist. It refits only the four Overfitted forests, which were not stored.
-- **Platform check table.** `OBJ3_RF_PLATFORM_CHECK.csv` (script 15) lists the size of these differences for every RF setting. A rerun on another platform should give the same tables apart from RF results within this range.
+- **Random forests on different platforms.** With the same seed and randomForest version, macOS (arm64) reproduced Windows (x64) forests at mtry = 1 but not at mtry ≥ 2 in an earlier run of this code; predictions at a plot then differed by 8–305 kg/ha. A rerun on another platform should give the same results apart from random-forest results of that size. `OBJ3_RF_PLATFORM_CHECK.csv` (script 15) compares the stored forests with refits on the machine that runs it.
+- **Changes in v1.0.1.** The inputs are those of the article (AFB including grasses); the article's run used outer and inner 10-fold × 100 repetitions. New scripts 32 (running mean of the outer repetitions), 33 (streams and open water) and 34 (open areas outside the sampled NDVI range); the figure scripts 08, 25, 27 and 28 add contours, the hypsometric tint and the streams. The analysis scripts are those of v1.0.0, with the audit checks of 01 and 13 accepting reproduction checks that are not available (NA) in a fresh run.
 
 ## License and citation
 

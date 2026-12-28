@@ -1,4 +1,4 @@
-# In-sample residuals (observed - fitted, kg/ha) of the Overfitted, CV-selected and Underfitted scenarios at the 119 plots,
+# In-sample residuals (observed - fitted, kg/ha) of the AF-selected, CV-hybrid and AICc-GLM scenarios at the 119 plots,
 # one panel per dataset (the user's request of 2026-12-04: "residual ของทั้งสามแบบจำลอง เพื่อดู distribution (IS)").
 # Reads only OBJECTIVE3_v6/tables/OBJ3_PLOT_RATIO_119.csv (fitted values of the models refitted to all plots, as in
 # Figures 2-3); no model is fitted. Writes V8/SI_FIGURES/FIG_SI_RESIDUALS_IS.png and RESIDUALS_IS_SUMMARY.csv.
@@ -8,8 +8,8 @@ O3 <- 'shared/output/OBJECTIVE3_v6/'
 OUT <- 'shared/output/V8/SI_FIGURES/'
 dir.create(OUT, showWarnings = FALSE, recursive = TRUE)
 LEVELS <- c('Overfitted', 'Optimal fitted', 'Underfitted')
-LABEL <- c(Overfitted = 'Overfitted', `Optimal fitted` = 'CV-selected', Underfitted = 'Underfitted')
-COL <- c(Overfitted = '#eb6834', `CV-selected` = '#2a78d6', Underfitted = '#1baf7a')   # as 25_main_figures_v8.R
+LABEL <- c(Overfitted = 'AF-selected', `Optimal fitted` = 'CV-hybrid', Underfitted = 'AICc-GLM')   # advisor C2 names (2026-12-09)
+COL <- setNames(c('#eb6834', '#2a78d6', '#1baf7a'), LABEL)   # as 25_main_figures_v8.R
 
 pr <- read.csv(paste0(O3, 'tables/OBJ3_PLOT_RATIO_119.csv'), stringsAsFactors = FALSE)
 stopifnot(all(table(pr$period, pr$level) == 119), setequal(unique(pr$level), LEVELS))
@@ -22,7 +22,7 @@ d$scenario <- factor(LABEL[d$level], levels = LABEL)
 sk <- function(x) mean((x - mean(x))^3) / sd(x)^3 * length(x)^2 / ((length(x) - 1) * (length(x) - 2))   # sample skewness, as pandas
 s <- aggregate(residual ~ dataset + scenario, d, function(x) c(mean = mean(x), sd = sd(x), min = min(x), max = max(x), skew = sk(x)))
 s <- cbind(s[1:2], as.data.frame(s$residual)); s <- s[order(s$dataset, s$scenario), ]
-stopifnot(nrow(s) == 12, all(s$skew > 0), all(abs(s$mean[s$scenario == 'Underfitted']) < 1e-6))   # OLS residuals sum to zero
+stopifnot(nrow(s) == 12, all(s$skew > 0), all(abs(s$mean[s$scenario == LABEL[['Underfitted']]]) < 1e-6))   # OLS residuals sum to zero
 write.csv(s, paste0(OUT, 'RESIDUALS_IS_SUMMARY.csv'), row.names = FALSE)
 
 set.seed(1)

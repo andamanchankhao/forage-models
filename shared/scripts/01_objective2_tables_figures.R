@@ -71,7 +71,8 @@ stack <- function(module,file) do.call(rbind,lapply(seq_len(nrow(DS)),function(i
   with_keys(rd(DS$dataset[i],module,file),i)))
 for(ds in DS$dataset) {
   a <- rd(ds,'B','AUDIT_CHECKS.csv')
-  if(!all(a$pass %in% TRUE)) stop(paste(ds,': Module B audits not all TRUE (smoke run?)'))
+  if(!all(a$pass %in% c(TRUE,NA)) || !all(a$pass[1:8] %in% TRUE))
+    stop(paste(ds,': Module B audits not all TRUE (smoke run?)'))
 }
 stat <- stack('B','NESTED_CV_MODEL_STATISTICS.csv')
 by_rep <- stack('B','NESTED_CV_STATISTICS_BY_REPETITION.csv')

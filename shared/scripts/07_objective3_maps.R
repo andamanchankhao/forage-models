@@ -48,7 +48,8 @@ OUT <- if(SMOKE) 'output/OBJECTIVE3_TEST' else 'output/OBJECTIVE3'
 OUT_ARG <- grep('^--out=',commandArgs(trailingOnly=TRUE),value=TRUE)
 if(length(OUT_ARG)) OUT <- sub('^--out=','',OUT_ARG[1])
 NAMES_MODE <- '--names' %in% commandArgs(trailingOnly=TRUE)   # full model names (manuscript)
-lvlab <- function(x) if(NAMES_MODE) sub('Optimal fitted','CV-selected',x,fixed=TRUE) else x   # v7 label (advisor 2026-11-13)
+lvlab <- function(x) if(NAMES_MODE) { x <- gsub('Optimal fitted','CV-hybrid',x,fixed=TRUE); x <- gsub('Overfitted','AF-selected',x,fixed=TRUE)
+  gsub('Underfitted','AICc-GLM',x,fixed=TRUE) } else x   # advisor C2 names (2026-12-09); CSVs keep Overfitted / Optimal fitted / Underfitted
 REG <- read.csv('model_definitions.csv',stringsAsFactors=FALSE)
 MAPS <- file.path(OUT,'maps'); TAB <- file.path(OUT,'tables')
 FIG <- file.path(OUT,if(NAMES_MODE) 'figures_names' else 'figures')

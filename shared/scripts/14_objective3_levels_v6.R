@@ -208,7 +208,7 @@ INK <- '#3d3d3a'; GRID <- 'gray88'
 MODEL_COL <- c(M1='#2a78d6',M2='#eb6834',M3='#1baf7a',M4='#6250d6')
 MODEL_PCH <- c(M1=16,M2=17,M3=15,M4=18)
 LEVEL_MARK <- c(Overfitted='O',`Optimal fitted`='Opt',Underfitted='U')
-if(NAMES_MODE) LEVEL_MARK[['Optimal fitted']] <- 'CV'   # v7 label CV-selected
+if(NAMES_MODE) LEVEL_MARK[] <- c('AF','CV','IC')   # advisor C2 (2026-12-09): AF-selected, CV-hybrid, AICc-GLM
 lab_long <- function(id) if(NAMES_MODE) unname(MODEL_NAMES[id]) else paste(id,MODEL_NAMES[id])
 fig_cfg <- function() {
   layout(rbind(matrix(1:4,2,2,byrow=TRUE),5),heights=c(1,1,0.22))
@@ -231,7 +231,7 @@ fig_cfg <- function() {
   }
   par(mar=c(0,0,0,0)); plot.new()
   legend('center',ncol=3,bty='n',text.col=INK,cex=0.8,
-    legend=c(lab_long(names(MODEL_COL)),if(NAMES_MODE) 'level (O, CV, U)' else 'level (O, Opt, U)','1 SE above the lowest CV-MSEP'),
+    legend=c(lab_long(names(MODEL_COL)),if(NAMES_MODE) 'scenario (AF, CV, IC)' else 'level (O, Opt, U)','1 SE above the lowest CV-MSEP'),
     col=c(MODEL_COL,INK,'gray45'),pch=c(MODEL_PCH,21,NA),lty=c(NA,NA,NA,NA,NA,3),pt.cex=c(1.2,1.2,1,1,2,NA))
 }
 for(dev in c('png','pdf')) {

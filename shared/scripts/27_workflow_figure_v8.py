@@ -16,9 +16,22 @@ import matplotlib.pyplot as plt
 from matplotlib.colors import LinearSegmentedColormap, ListedColormap
 from matplotlib.patches import FancyArrowPatch, Rectangle, Polygon
 from matplotlib.transforms import Affine2D
+from rasterio.warp import reproject, Resampling
+from scipy.ndimage import uniform_filter
+def smooth3(a):   # 3 x 3 mean that ignores NaN, for the 100 m contours (the user, 2026-12-28)
+    m = np.isfinite(a); f = uniform_filter(np.where(m, a, 0.0), 3); w = uniform_filter(m.astype(float), 3)
+    return np.where(m, f / np.maximum(w, 1e-9), np.nan)
+def levels100(a): return np.arange(100 * np.ceil(np.nanmin(a) / 100), np.nanmax(a) + 1, 100)
+# Hypsometric tint after the user's example map (2026-12-28): sage green -> cream -> tan -> brown, fixed limits (as Figure 4).
+HYPSO = [(0, '#a8c99e'), (0.2, '#c4daa4'), (0.38, '#ece5ae'), (0.55, '#e2c48f'), (0.72, '#c99b6a'), (0.88, '#a0714a'), (1, '#7a543a')]
+HLIM = (140.0, 860.0)
+def hypso_rgb(z):   # elevation -> RGB 0-255
+    st = np.array([s for s, _ in HYPSO]); co = np.array([matplotlib.colors.to_rgb(c) for _, c in HYPSO]) * 255
+    n = np.clip((z - HLIM[0]) / (HLIM[1] - HLIM[0]), 0, 1)
+    return np.stack([np.interp(n, st, co[:, k]) for k in range(3)], axis=-1)
 
 ABC = ''
-V = 'shared/output/'
+V = 'shared/output/'   # grass rerun 2026-12-09
 OUT = V + 'V8/MAIN_FIGURES/FIG0_WORKFLOW'
 INK, INK2, RED = '#000000', '#404040', '#000000'   # step titles black (the user, 2026-12-04; were red #c00000)
 HEAD_BLUE, HEAD_GREEN = '#9dc3e6', '#a9d18e'                       # header fills, as in the user's example
@@ -51,10 +64,19 @@ def row(y, h, labels, g=0.25, x0=None, x1=None):   # n boxes spread evenly over 
     x0 = X0 + 0.15 if x0 is None else x0; x1 = X0 + XW - 0.15 if x1 is None else x1
     bw = (x1 - x0 - g * (len(labels) - 1)) / len(labels)
     bs = [box(x0 + k * (bw + g), y, bw, h, s) for k, s in enumerate(labels)]; chain(*bs); return bs
-def step(y, h, title, tools):
+LOGO = {k: plt.imread(ABC + f'shared/logos/{k}.png') for k in ['R', 'Python', 'GEE']   # software logos (the user, 2026-12-05); sources in shared/logos/SOURCES.txt
+        if os.path.isfile(ABC + f'shared/logos/{k}.png')}   # trademarks, not in the code release: drawn only where present (2026-12-28)
+LOGO_H = 0.17
+def step(y, h, title, tools, logos=('R',)):
     ax.add_patch(Rectangle((X0, y), XW, h, facecolor='none', edgecolor=INK, lw=0.9, ls=(0, (3, 2)), zorder=1))
     text(X0 + 0.1, y + 0.17, title, size=FS_T, color=RED, ha='left', weight='bold', style='italic')
-    text(X0 + XW - 0.1, y + 0.17, tools, size=FS_S, color=INK2, ha='right', style='italic')
+    x = X0 + XW - 0.1                                    # logos in the top right corner, the tool names to their left
+    for k in reversed([k for k in logos if k in LOGO]):
+        im = LOGO[k]; w = LOGO_H * im.shape[1] / im.shape[0]
+        ax.imshow(im, extent=(x - w, x, y + 0.17 + LOGO_H / 2, y + 0.17 - LOGO_H / 2), zorder=6, interpolation='antialiased', aspect='auto')
+        ax.set_xlim(0, W); ax.set_ylim(H, 0)             # imshow would otherwise rescale the page axes
+        x -= w + 0.05
+    text(x - 0.01, y + 0.17, tools, size=FS_S, color=INK2, ha='right', style='italic')
 
 # ---------------------------------------------------------------- frame ------------------------------------------
 X0, XW = 0.08, W - 0.13          # step frames
@@ -65,7 +87,7 @@ assert YS[-1] + HS[-1] <= H - 0.04, YS[-1] + HS[-1]
 for i in range(5): arrow((X0 + XW / 2, YS[i] + HS[i]), (X0 + XW / 2, YS[i + 1]), scale=8)
 
 # ---------------------------------------------------------------- Step 1 ------------------------------------------
-y = YS[0]; step(y, HS[0], 'Step 1:  Data collection and processing', 'Google Earth Engine (Python API, geemap) · R terra, car')
+y = YS[0]; step(y, HS[0], 'Step 1:  Data collection and processing', 'Google Earth Engine (Python API, geemap) · R terra, car', ('GEE', 'Python', 'R'))
 def load_script(name, path):
     spec = importlib.util.spec_from_file_location(name, path); mod = importlib.util.module_from_spec(spec)
     with matplotlib.rc_context(): spec.loader.exec_module(mod)
@@ -73,12 +95,13 @@ def load_script(name, path):
 obs = pd.read_csv(ABC + 'DEC_TUB/input/dec_understory.csv'); assert len(obs) == 119
 tb = load_script('terrain_basemap', 'shared/scripts/terrain_basemap.py')
 dem, valid, t_tr, t_crs = tb.load_and_reproject_dem(tb.DEFAULT_DEM_PATH, tb.DEFAULT_DEM_BAND, tb.DEFAULT_DST_CRS, tb.DEFAULT_RESOLUTION)
-hypso, _, _ = tb.compute_hypsometric_tint(dem)
+hypso = hypso_rgb(dem)
 shade = tb.compute_hillshade(dem, tb.DEFAULT_RESOLUTION, tb.DEFAULT_AZIMUTH, tb.DEFAULT_ALTITUDE)
 tint = hypso + (255.0 - hypso) * 0.35
 relief = np.dstack([np.clip(tint * (1 - 0.38 + 0.38 * shade)[..., None], 0, 255) / 255.0, valid.astype(float)])
 mx0, MS = X0 + 0.12, 1.3
 a = inset(mx0, y + 0.33, MS, MS); a.imshow(relief, interpolation='antialiased')
+dz = smooth3(np.where(valid, dem, np.nan)); a.contour(dz, levels=levels100(dz), colors=INK2, linewidths=0.2, alpha=0.55, zorder=2)   # 100 m contours
 sa = gpd.read_file(ABC + 'shared/raster/study_area.shp').to_crs(t_crs)
 for geom in sa.geometry:
     for poly in getattr(geom, 'geoms', [geom]):
@@ -95,7 +118,7 @@ bx1, bw1 = mx0 + MS + 0.22, 1.4
 bx2, bw2 = bx1 + bw1 + 0.22, 1.4
 dx = bx2 + bw2 + 0.3; dw = X0 + XW - 0.12 - dx
 f0 = box(bx1, y + 0.36, bw1, 0.36, 'Field survey: December 2018\n(dry) and June 2019 (early rainy)')
-f1 = box(bx1, y + 0.92, bw1, 0.88, 'Responses (dry weight, kg/ha)\n\nTUB: all understory\nplants harvested\n\nAFB: twig count of forbs,\nshrubs and tree seedlings')
+f1 = box(bx1, y + 0.92, bw1, 0.88, 'Responses (dry weight, kg/ha)\n\nTUB: all understory\nplants harvested\n\nAFB: forbs, shrubs, tree\nseedlings and grasses')
 arrow((mx0 + MS, f0[1] + f0[3] / 2), (bx1, f0[1] + f0[3] / 2)); arrow((bx1 + bw1 / 2, y + 0.72), (bx1 + bw1 / 2, y + 0.92))
 src = [box(bx2, y + 0.36 + k * 0.3, bw2, 0.23, s) for k, s in enumerate(
        ['Sentinel-2 L2A: median composite', 'Sentinel-1 GRD: VV, VH median', 'Copernicus GLO-30 DEM', 'Forest stand: field, each plot'])]
@@ -154,22 +177,22 @@ tn = box(cv[0] + cv[2] + 0.32, y + 0.34, X0 + XW - 0.15 - (cv[0] + cv[2] + 0.32)
 block((gc[0] + gc[2] + 0.03, y + 0.81), (cv[0] - 0.03, y + 0.81)); block((cv[0] + cv[2] + 0.03, y + 0.81), (tn[0] - 0.03, y + 0.81))
 
 # ---------------------------------------------------------------- Step 4 ------------------------------------------
-y = YS[3]; step(y, HS[3], 'Step 4:  Nested cross-validation', 'R')
+y = YS[3]; step(y, HS[3], 'Step 4:  Nested cross-validation', '')   # the R logo alone
 row(y + 0.36, 0.52, ['Outer loop: 10-fold CV\nrepeated 100 times',
     'Inner loop: 10-fold CV × 100\nretunes CART and RF,\nre-ranks GLM-TOP-RANKED',
     'Out-of-fold predictions:\nCV-RMSEP, MAE, bias,\nCV-R², G, calibration',
     'Full-data refit: apparent\nR² and optimism\n(apparent − CV-R²)'])
 
 # ---------------------------------------------------------------- Step 5 ------------------------------------------
-y = YS[4]; step(y, HS[4], 'Step 5:  Model-selection scenarios and mapping', 'R terra')
+y = YS[4]; step(y, HS[4], 'Step 5:  Illustrative model-selection scenarios and mapping', 'R terra')
 sw, sh = 2.2, 0.22
 sc = [box(X0 + 0.15, y + 0.34 + k * 0.27, sw, sh, s) for k, s in enumerate([
-    'Overfitted: highest full-data R² (GLM-TOPO + RF)', 'CV-selected: lowest CV-MSEP (not GLM-TOPO)', 'Underfitted: GLM-TOP-RANKED'])]
+    'AF-selected: highest full-data R² (GLM-TOPO + RF)', 'CV-hybrid: lowest tuning CV-MSEP (hybrids)', 'AICc-GLM: GLM-TOP-RANKED'])]
 rf, mp, m12 = row(y + 0.34, 0.76, ['Refit on all\n119 plots', 'Predict every 30-m\ncell of the study area', '12 maps\n(3 scenarios ×\n4 datasets)'], g=0.3, x0=X0 + 0.15 + sw + 0.35)
 for s_ in sc: arrow(R(s_), (rf[0], R(s_)[1]))
 
 # ---------------------------------------------------------------- Step 6 ------------------------------------------
-y = YS[4 + 1]; step(y, HS[5], 'Step 6:  Low-biomass priority areas', 'R terra')
+y = YS[4 + 1]; step(y, HS[5], 'Step 6:  Candidate low-biomass zones and map agreement', 'R terra')
 bw = 1.5
 # the map: bottom-20% overlap of TUB and AFB, December, CV-selected (the only picture kept in this step)
 lvl = pd.read_csv(V + 'OBJECTIVE3_v6/tables/OBJ3_MODEL_LEVELS.csv'); ta = pd.read_csv(V + 'V7/OBJECTIVE3/OBJ3_TUB_AFB_JACCARD.csv')
@@ -185,13 +208,20 @@ J = (lt & la & ok).sum() / ((lt | la) & ok).sum()
 j_csv = ta[(ta.period == 'DEC') & (ta.level == 'CV-selected') & (ta.priority_class == 'Bottom') & (ta.fraction.round(1) == .2)].Jaccard.iloc[0]
 assert abs(J - j_csv) < 0.01, (J, j_csv)
 # the map fills the rest of the step, with no frame, and a small legend (the user, 2026-12-04)
+cid_ = lvl[(lvl.dataset == 'DEC_TUB') & (lvl.level == 'Optimal fitted')].config_id.iloc[0]
+with rasterio.open(f'{V}OBJECTIVE3_v6/maps/DEC_TUB_{cid_}.tif') as r, rasterio.open(comp) as s:   # DEM on the map grid, for 100 m contours
+    dg = np.full((r.height, r.width), np.nan)
+    reproject(s.read(s.descriptions.index('dem') + 1).astype(float), dg, src_transform=s.transform, src_crs=s.crs,
+              dst_transform=r.transform, dst_crs=r.crs, resampling=Resampling.bilinear)
+dz = np.where(ok, smooth3(dg[::2, ::2]), np.nan); assert dz.shape == cls.shape
 rr, cc = np.where(np.isfinite(cls)); cls = cls[rr.min():rr.max() + 1, cc.min():cc.max() + 1]   # crop the empty margin
+dz = dz[rr.min():rr.max() + 1, cc.min():cc.max() + 1]
 mxb = X0 + 0.15 + 2 * bw + 0.25 + 0.4; lgw = 0.55             # legend column at the right
 mt = y + 0.36; ih = HS[5] - 0.36 - 0.08; iw = min(ih * cls.shape[1] / cls.shape[0], X0 + XW - 0.1 - lgw - mxb)
 ih = iw * cls.shape[0] / cls.shape[1]
 # the two rows of boxes span the map exactly, so the map's top and bottom line up with the boxes (the user, 2026-12-04)
 bh = (ih - 0.14) / 2
-p1 = box(X0 + 0.15, mt, bw, bh, 'Bottom 20% of cells =\nlow-biomass priority areas\n(top 20%, 10% and 30%:\nsensitivity)')
+p1 = box(X0 + 0.15, mt, bw, bh, 'Bottom 20% of cells =\ncandidate low-biomass zones\n(top 20%, 10% and 30%:\nsensitivity)')
 p2 = box(X0 + 0.15 + bw + 0.25, mt, bw, bh, 'Jaccard index between\nscenarios and between\nTUB and AFB (0.11 expected\nfor independent maps)')
 p3 = box(X0 + 0.15, mt + bh + 0.14, bw, bh, 'Field reference: Jaccard\nat the 119 plots (bootstrap\nCI, permutation test)')
 p4 = box(X0 + 0.15 + bw + 0.25, mt + bh + 0.14, bw, bh, "AFB:TUB ratio at the\nplots: Lin's concordance\ncorrelation coefficient")
@@ -201,8 +231,9 @@ block((p2[0] + bw + 0.03, mt + ih / 2), (mxb - 0.05, mt + ih / 2))
 a = inset(mxb, mt, iw, ih)
 cm = ListedColormap(OVL_COL).copy(); cm.set_bad((1, 1, 1, 0))
 a.imshow(np.ma.masked_invalid(cls), cmap=cm, vmin=0.5, vmax=4.5, interpolation='antialiased'); a.set_axis_off()
+a.contour(dz, levels=levels100(dz), colors=INK2, linewidths=0.2, alpha=0.6, zorder=3)   # 100 m contours
 lgx = mxb + iw + 0.08
-text(lgx, mt, f'Bottom 20%\nDecember,\nCV-selected\nJ = {j_csv:.2f}', size=FS_S - 0.6, ha='left', va='top')
+text(lgx, mt, f'Bottom 20%\nDecember,\nCV-hybrid\nJ = {j_csv:.2f}', size=FS_S - 0.6, ha='left', va='top')
 for k, (c, l) in enumerate(zip(OVL_COL, ['Neither', 'TUB only', 'AFB only', 'Both'])):
     yk = mt + ih - 0.08 - (3 - k) * 0.13                       # last swatch ends on the map's bottom edge
     ax.add_patch(Rectangle((lgx, yk), 0.09, 0.08, facecolor=c, edgecolor='none', zorder=4)); text(lgx + 0.13, yk + 0.04, l, size=FS_S - 0.6, ha='left')

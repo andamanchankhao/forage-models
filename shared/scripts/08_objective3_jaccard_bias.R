@@ -21,11 +21,11 @@
 # configuration's Module A OOF calibration line.
 # --names: figures with full model names, written to figures_names/.
 # --smoke: read and write output/OBJECTIVE3_TEST; cannot be reported.
-# Date: 2026-10-29  Version: O3-11 (adds the bottom-20% overlap maps FIG_O3_PRIORITY_OVERLAP_LOW_*;
+# Date: 2026-12-28  Version: O3-12 (100 m contours on the overlap maps); O3-11 2026-10-29 (adds the bottom-20% overlap maps FIG_O3_PRIORITY_OVERLAP_LOW_*;
 # O3-9 2026-10-23 plan v4 configurations; O3-5 2026-10-23 levels
 # Overfitted / Optimal fitted / Underfitted and between-level Jaccard)
 ############################################################
-cat('\nRUNNING 08_objective3_jaccard_bias.R | Version O3-11\n')
+cat('\nRUNNING 08_objective3_jaccard_bias.R | Version O3-12\n')
 ROOT <- normalizePath(getwd(),winslash='/')
 while(!file.exists(file.path(ROOT,'Forage_Models_ModuleABC.Rproj'))) {
   if(dirname(ROOT)==ROOT) stop('Start R inside Forage_Models_ModuleABC-201026/')
@@ -41,7 +41,8 @@ OUT <- if(SMOKE) 'output/OBJECTIVE3_TEST' else 'output/OBJECTIVE3'
 OUT_ARG <- grep('^--out=',commandArgs(trailingOnly=TRUE),value=TRUE)
 if(length(OUT_ARG)) OUT <- sub('^--out=','',OUT_ARG[1])
 NAMES_MODE <- '--names' %in% commandArgs(trailingOnly=TRUE)   # full model names (manuscript)
-lvlab <- function(x) if(NAMES_MODE) sub('Optimal fitted','CV-selected',x,fixed=TRUE) else x   # v7 label (advisor 2026-11-13)
+lvlab <- function(x) if(NAMES_MODE) { x <- gsub('Optimal fitted','CV-hybrid',x,fixed=TRUE); x <- gsub('Overfitted','AF-selected',x,fixed=TRUE)
+  gsub('Underfitted','AICc-GLM',x,fixed=TRUE) } else x   # advisor C2 names (2026-12-09); CSVs keep Overfitted / Optimal fitted / Underfitted
 REG <- read.csv('model_definitions.csv',stringsAsFactors=FALSE)
 MAPS <- file.path(OUT,'maps'); TAB <- file.path(OUT,'tables')
 FIG <- file.path(OUT,if(NAMES_MODE) 'figures_names' else 'figures')
@@ -221,6 +222,10 @@ fig_between(); invisible(dev.off())
 
 # Overlap of the top-20% (high) or bottom-20% (low) classes: TUB only, AFB only, both.
 OVL_COL <- c('#e9e9e6','#2a78d6','#eb6834','#7b2a9e')   # Both = purple (user, 2026-12-03; green 2026-11-21 clashed with the hypsometric tint of Figure 4)
+# 100 m elevation contours (the user, 2026-12-28): DEC composite dem band, 3 x 3 mean, on the map grid, within the mapped cells.
+MAP1 <- rast(file.path(MAPS,list.files(MAPS,'_TUB_.*[.]tif$')[1]))[['raw']]
+DEM_C <- mask(focal(project(rast('raster/2019_dec_Composite.tif')[['dem']],MAP1,method='bilinear'),3,mean,na.rm=TRUE),MAP1)   # study area only: these maps have no background outside it
+CONT <- as.contour(DEM_C,levels=seq(100*ceiling(global(DEM_C,'min',na.rm=TRUE)[[1]]/100),100*floor(global(DEM_C,'max',na.rm=TRUE)[[1]]/100),100))
 fig_overlap <- function(per,side='high') {
   word <- if(side=='high') 'top' else 'bottom'
   par(mfrow=c(1,3),mar=c(1,1,4.6,1),oma=c(3,0,1.5,0),col.main=INK)
@@ -233,6 +238,7 @@ fig_overlap <- function(per,side='high') {
     cls[m$ok] <- 1L+hi$TUB[m$ok]+2L*hi$AFB[m$ok]
     r <- tmpl; values(r) <- cls
     plot(r,col=OVL_COL,breaks=0.5:4.5,legend=FALSE,axes=FALSE,box=FALSE,mar=NA)
+    lines(CONT,col=adjustcolor('grey15',0.6),lwd=0.5)   # 100 m contours (user, 2026-12-28)
     j <- pj$Jaccard[pj$period==per & pj$level==level & pj$priority==side & pj$fraction==0.2]
     title(main=sprintf('%s (J = %.2f)\nTUB: %s\nAFB: %s',lvlab(level),j,lab(paste0(per,'_TUB'),m$ids[['TUB']]),
       lab(paste0(per,'_AFB'),m$ids[['AFB']])),font.main=1,cex.main=0.8)

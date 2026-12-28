@@ -106,7 +106,7 @@ for(ds in DS) { z <- s20[s20$dataset==ds,]
   abline(h=0.2/1.8,lty=3,col='gray35',lwd=1.6)
   bb <- barplot(t(M),beside=TRUE,plot=FALSE); text(bb,t(M),sprintf('%.2f',t(M)),pos=3,cex=0.62,col=INK) }
 par(mar=c(0,0,0,0)); plot.new()
-legend('center',horiz=TRUE,bty='n',cex=0.85,legend=c(PLAB,'Independent maps (0.11)'),fill=c(PCOL,NA),border=NA,
+legend('center',horiz=TRUE,bty='n',cex=0.85,legend=c(gsub('Underfitted','AICc-GLM',gsub('CV-selected','CV-hybrid',gsub('Overfitted','AF-selected',PLAB))),'Independent maps (0.11)'),fill=c(PCOL,NA),border=NA,
   lty=c(NA,NA,NA,3),col=c(NA,NA,NA,'gray35'),text.col=INK)
 invisible(dev.off())
 file.copy(file.path(V5,'shared/output/OBJECTIVE3_v6/figures_names/FIG_O3_JACCARD.png'),file.path(O3,'FIG_OBJ3_TUB_AFB_JACCARD.png'),overwrite=TRUE)
